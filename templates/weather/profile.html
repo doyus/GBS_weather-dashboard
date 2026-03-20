@@ -1,0 +1,103 @@
+{% extends 'weather/base.html' %}
+
+{% block title %}个人中心{% endblock %}
+
+{% block content %}
+<h2 class="text-white mb-4">👤 个人中心</h2>
+
+<div class="row">
+    <div class="col-lg-4 mb-4">
+        <div class="card p-4">
+            <h4 class="mb-3">⚙️ 个人设置</h4>
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label">用户名</label>
+                    <input type="text" class="form-control" value="{{ user.username }}" disabled>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">邮箱</label>
+                    <input type="email" class="form-control" value="{{ user.email|default:'未设置' }}" disabled>
+                </div>
+                <div class="mb-3">
+                    <label for="id_default_city" class="form-label">默认城市</label>
+                    <select name="default_city" id="id_default_city" class="form-select">
+                        <option value="">请选择城市</option>
+                        {% for city in cities %}
+                        <option value="{{ city.id }}" {% if profile.default_city_id == city.id %}selected{% endif %}>{{ city.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">温度单位</label>
+                    <div class="d-flex gap-3">
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="temperature_unit" id="celsius" value="celsius" {% if profile.temperature_unit == 'celsius' %}checked{% endif %}>
+                            <label class="form-check-label" for="celsius">摄氏度(°C)</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="temperature_unit" id="fahrenheit" value="fahrenheit" {% if profile.temperature_unit == 'fahrenheit' %}checked{% endif %}>
+                            <label class="form-check-label" for="fahrenheit">华氏度(°F)</label>
+                        </div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">保存设置</button>
+            </form>
+        </div>
+    </div>
+    
+    <div class="col-lg-4 mb-4">
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4>�?收藏城市</h4>
+            </div>
+            {% if favorites %}
+            <div class="list-group">
+                {% for fav in favorites %}
+                <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <a href="{% url 'weather:weather_detail' fav.city.id %}" class="text-decoration-none">
+                        {{ fav.city.name }}
+                        <small class="text-muted">{{ fav.city.province }}</small>
+                    </a>
+                    <form action="{% url 'weather:remove_favorite' fav.city.id %}" method="post" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">×</button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted">暂无收藏城市</p>
+            {% endif %}
+        </div>
+    </div>
+    
+    <div class="col-lg-4 mb-4">
+        <div class="card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4>🕐 查询历史</h4>
+                {% if histories %}
+                <form action="{% url 'weather:clear_history' %}" method="post" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-danger">清空</button>
+                </form>
+                {% endif %}
+            </div>
+            {% if histories %}
+            <div class="list-group" style="max-height: 300px; overflow-y: auto;">
+                {% for history in histories %}
+                <a href="{% url 'weather:weather_detail' history.city.id %}" class="list-group-item list-group-item-action">
+                    <div class="d-flex justify-content-between">
+                        <span>{{ history.city.name }}</span>
+                        <small class="text-muted">{{ history.searched_at|date:"m-d H:i" }}</small>
+                    </div>
+                </a>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted">暂无查询历史</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

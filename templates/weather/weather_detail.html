@@ -1,0 +1,154 @@
+{% extends 'weather/base.html' %}
+
+{% block title %}{{ city.name }}天气详情{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'weather:home' %}">首页</a></li>
+                <li class="breadcrumb-item active">{{ city.name }}</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-lg-8">
+        <div class="card weather-card p-4">
+            <div class="d-flex justify-content-between align-items-start">
+                <div>
+                    <h2>{{ city.name }}</h2>
+                    <p class="text-white-50">{{ city.province }}</p>
+                </div>
+                {% if user.is_authenticated %}
+                <button id="favoriteBtn" class="btn {% if is_favorite %}btn-warning{% else %}btn-light{% endif %} favorite-btn" data-city-id="{{ city.id }}">
+                    {% if is_favorite %}⭐已收藏{% else %}⭐收藏{% endif %}
+                </button>
+                {% endif %}
+            </div>
+            
+            {% if current_weather %}
+            <div class="row align-items-center mt-3">
+                <div class="col-md-6 text-center">
+                    <div class="weather-icon">
+                        {{ current_weather.weather_icon }}
+                    </div>
+                    <h1 class="temp-display">
+                        {% if temp_unit == 'fahrenheit' %}
+                            {{ current_weather.temperature|floatformat:1 }}°F
+                        {% else %}
+                            {{ current_weather.temperature|floatformat:1 }}°C
+                        {% endif %}
+                    </h1>
+                    <h4>{{ current_weather.weather_name }}</h4>
+                </div>
+                <div class="col-md-6">
+                    <div class="row">
+                        <div class="col-6 mb-4">
+                            <div class="card bg-white bg-opacity-25 p-3 text-center">
+                                <small class="text-white-50">湿度</small>
+                                <h4>{{ current_weather.humidity }}%</h4>
+                            </div>
+                        </div>
+                        <div class="col-6 mb-4">
+                            <div class="card bg-white bg-opacity-25 p-3 text-center">
+                                <small class="text-white-50">风�?/small>
+                                <h4>{{ current_weather.wind_speed }} km/h</h4>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-warning">暂时无法获取天气数据，请稍后重试�?/div>
+            {% endif %}
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card p-3">
+            <h5>📍 城市信息</h5>
+            <table class="table table-borderless">
+                <tr>
+                    <td class="text-muted">省份</td>
+                    <td>{{ city.province }}</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">纬度</td>
+                    <td>{{ city.latitude }}</td>
+                </tr>
+                <tr>
+                    <td class="text-muted">经度</td>
+                    <td>{{ city.longitude }}</td>
+                </tr>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% if daily_forecast %}
+<div class="row">
+    <div class="col-12">
+        <h4 class="text-white mb-3">📅 7天天气预�?/h4>
+    </div>
+    {% for day in daily_forecast %}
+    <div class="col-6 col-md-4 col-lg mb-3">
+        <div class="forecast-card">
+            <div class="fw-bold">{{ day.weekday }}</div>
+            <div class="text-muted small">{{ day.date }}</div>
+            <div class="my-2" style="font-size: 2rem;">{{ day.weather_icon }}</div>
+            <div class="text-muted small">{{ day.weather_name }}</div>
+            <div class="mt-2">
+                {% if temp_unit == 'fahrenheit' %}
+                    <span class="text-danger">{{ day.temp_max|floatformat:0|add:"32"|add:"|"|add:day.temp_min|floatformat:0|add:"32" }}°F</span>
+                {% else %}
+                    <span class="text-danger">{{ day.temp_max|floatformat:0 }}°</span>
+                    <span class="text-muted">/</span>
+                    <span class="text-primary">{{ day.temp_min|floatformat:0 }}°</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="row mt-3">
+    <div class="col-12">
+        <a href="{% url 'weather:compare' %}" class="btn btn-outline-light">🏙�?对比其他城市</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if user.is_authenticated %}
+<script>
+document.getElementById('favoriteBtn').addEventListener('click', function() {
+    const cityId = this.dataset.cityId;
+    const btn = this;
+    
+    fetch(`/weather/${cityId}/favorite/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}',
+            'Content-Type': 'application/json'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.status === 'added') {
+            btn.classList.remove('btn-light');
+            btn.classList.add('btn-warning');
+            btn.innerHTML = '�?已收�?;
+        } else {
+            btn.classList.remove('btn-warning');
+            btn.classList.add('btn-light');
+            btn.innerHTML = '�?收藏';
+        }
+    });
+});
+</script>
+{% endif %}
+{% endblock %}

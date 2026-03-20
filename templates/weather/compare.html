@@ -1,0 +1,127 @@
+{% extends 'weather/base.html' %}
+
+{% block title %}城市对比{% endblock %}
+
+{% block content %}
+<h2 class="text-white mb-4">🏙️ 城市对比</h2>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="card p-4">
+            <form method="post" class="row g-3">
+                {% csrf_token %}
+                <div class="col-md-4">
+                    <label class="form-label">城市1</label>
+                    <select name="city1" class="form-select">
+                        <option value="">请选择城市</option>
+                        {% for city in form.city1.field.queryset %}
+                        <option value="{{ city.id }}">{{ city.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">城市2</label>
+                    <select name="city2" class="form-select">
+                        <option value="">请选择城市</option>
+                        {% for city in form.city2.field.queryset %}
+                        <option value="{{ city.id }}">{{ city.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">城市3（可选）</label>
+                    <select name="city3" class="form-select">
+                        <option value="">请选择城市</option>
+                        {% for city in form.city3.field.queryset %}
+                        <option value="{{ city.id }}">{{ city.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-12">
+                    <button type="submit" class="btn btn-primary">开始对比</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% if weather_data_list %}
+<div class="row">
+    <div class="col-12">
+        <div class="card p-4">
+            <h4 class="mb-4">📊 天气对比</h4>
+            <div class="table-responsive">
+                <table class="table table-bordered compare-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th>项目</th>
+                            {% for data in weather_data_list %}
+                            <th>
+                                <a href="{% url 'weather:weather_detail' data.city.id %}">{{ data.city.name }}</a>
+                            </th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>当前温度</strong></td>
+                            {% for data in weather_data_list %}
+                            <td>
+                                {% if temp_unit == 'fahrenheit' %}
+                                    {{ data.current_temp|default:"-"|floatformat:1 }}°F
+                                {% else %}
+                                    {{ data.current_temp|default:"-"|floatformat:1 }}°C
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        <tr>
+                            <td><strong>天气状况</strong></td>
+                            {% for data in weather_data_list %}
+                            <td>{{ data.weather_icon }} {{ data.weather_name }}</td>
+                            {% endfor %}
+                        </tr>
+                        <tr>
+                            <td><strong>最高温�?/strong></td>
+                            {% for data in weather_data_list %}
+                            <td class="text-danger">
+                                {% if temp_unit == 'fahrenheit' %}
+                                    {{ data.temp_max|default:"-"|floatformat:0|add:"32"|floatformat:0 }}°F
+                                {% else %}
+                                    {{ data.temp_max|default:"-"|floatformat:1 }}°C
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        <tr>
+                            <td><strong>最低温�?/strong></td>
+                            {% for data in weather_data_list %}
+                            <td class="text-primary">
+                                {% if temp_unit == 'fahrenheit' %}
+                                    {{ data.temp_min|default:"-"|floatformat:0|add:"32"|floatformat:0 }}°F
+                                {% else %}
+                                    {{ data.temp_min|default:"-"|floatformat:1 }}°C
+                                {% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                        <tr>
+                            <td><strong>湿度</strong></td>
+                            {% for data in weather_data_list %}
+                            <td>{{ data.humidity|default:"-" }}%</td>
+                            {% endfor %}
+                        </tr>
+                        <tr>
+                            <td><strong>风�?/strong></td>
+                            {% for data in weather_data_list %}
+                            <td>{{ data.wind_speed|default:"-" }} km/h</td>
+                            {% endfor %}
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

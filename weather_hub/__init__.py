@@ -1,0 +1,3 @@
+"""
+Weather Hub Django Project
+"""

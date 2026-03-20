@@ -1,0 +1,158 @@
+{% extends 'weather/base.html' %}
+
+{% block title %}首页{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mb-5">
+    <div class="col-lg-8">
+        <div class="search-box position-relative">
+            <div class="d-flex align-items-center">
+                <span class="me-3">🔍</span>
+                <input type="text" id="citySearch" class="form-control border-0 shadow-none" placeholder="输入城市名称搜索天气...">
+            </div>
+            <div id="searchResults" class="search-results"></div>
+        </div>
+    </div>
+</div>
+
+{% if user.is_authenticated and favorites %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h4 class="text-white mb-3">⭐ 收藏城市</h4>
+    </div>
+    {% for city in favorites %}
+    <div class="col-md-4 col-lg-2 mb-3">
+        <a href="{% url 'weather:weather_detail' city.id %}" class="text-decoration-none">
+            <div class="card text-center p-3">
+                <h6>{{ city.name }}</h6>
+                <small class="text-muted">{{ city.province }}</small>
+            </div>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{% if default_city and weather_data %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card weather-card p-4">
+            <div class="row align-items-center">
+                <div class="col-md-6 text-center">
+                    <h3>{{ default_city.name }}</h3>
+                    <p class="text-white-50">{{ default_city.province }}</p>
+                    {% if weather_data.current %}
+                        <div class="weather-icon">
+                            {% if weather_data.current.weather_code <= 3 %}☀️
+                            {% elif weather_data.current.weather_code <= 48 %}☁️
+                            {% elif weather_data.current.weather_code <= 67 %}🌧️
+                            {% elif weather_data.current.weather_code <= 77 %}🌨️
+                            {% elif weather_data.current.weather_code <= 82 %}🌦️
+                            {% else %}⛈️{% endif %}
+                        </div>
+                        <div class="temp-display">
+                            {% if temp_unit == 'fahrenheit' %}
+                                {{ weather_data.current.temperature_2m|floatformat:1 }}°F
+                            {% else %}
+                                {{ weather_data.current.temperature_2m|floatformat:1 }}°C
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="col-md-6">
+                    <div class="row text-center">
+                        <div class="col-6 mb-3">
+                            <small class="text-white-50">湿度</small>
+                            <h5>{{ weather_data.current.relative_humidity_2m }}%</h5>
+                        </div>
+                        <div class="col-6 mb-3">
+                            <small class="text-white-50">风速</small>
+                            <h5>{{ weather_data.current.wind_speed_10m }} km/h</h5>
+                        </div>
+                    </div>
+                    <div class="text-center mt-3">
+                        <a href="{% url 'weather:weather_detail' default_city.id %}" class="btn btn-light">
+                            查看详情 →
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="row justify-content-center">
+    <div class="col-lg-8 text-center text-white">
+        <h2 class="mb-4">🌤️ 欢迎使用天气数据中心</h2>
+        <p class="lead mb-4">搜索任意城市查看实时天气和7天预报</p>
+        {% if not user.is_authenticated %}
+        <div class="d-flex justify-content-center gap-3">
+            <a href="{% url 'weather:register' %}" class="btn btn-light btn-lg">立即注册</a>
+            <a href="{% url 'weather:login' %}" class="btn btn-outline-light btn-lg">登录</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+<div class="row mt-5">
+    <div class="col-12">
+        <h4 class="text-white mb-3">🏙️ 热门城市</h4>
+    </div>
+    {% for city in cities %}
+    <div class="col-md-3 col-lg-2 mb-3">
+        <a href="{% url 'weather:weather_detail' city.id %}" class="text-decoration-none">
+            <div class="card text-center p-3">
+                <h6>{{ city.name }}</h6>
+                <small class="text-muted">{{ city.province }}</small>
+            </div>
+        </a>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const searchInput = document.getElementById('citySearch');
+const searchResults = document.getElementById('searchResults');
+let timeout = null;
+
+searchInput.addEventListener('input', function() {
+    const query = this.value.trim();
+    clearTimeout(timeout);
+    
+    if (query.length < 1) {
+        searchResults.classList.remove('show');
+        return;
+    }
+    
+    timeout = setTimeout(() => {
+        fetch(`/api/search/?q=${encodeURIComponent(query)}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.cities.length > 0) {
+                    let html = '';
+                    data.cities.forEach(city => {
+                        html += `<div class="search-result-item" onclick="window.location.href='/weather/${city.id}/'">
+                            <strong>${city.name}</strong>
+                            <small class="text-muted ms-2">${city.province}</small>
+                        </div>`;
+                    });
+                    searchResults.innerHTML = html;
+                    searchResults.classList.add('show');
+                } else {
+                    searchResults.innerHTML = '<div class="search-result-item text-muted">未找到匹配城市</div>';
+                    searchResults.classList.add('show');
+                }
+            });
+    }, 300);
+});
+
+document.addEventListener('click', function(e) {
+    if (!searchInput.contains(e.target) && !searchResults.contains(e.target)) {
+        searchResults.classList.remove('show');
+    }
+});
+</script>
+{% endblock %}
