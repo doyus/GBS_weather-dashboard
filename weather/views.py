@@ -13,6 +13,7 @@ import requests
 
 from .models import City, UserProfile, SearchHistory, FavoriteCity, WeatherCache
 from .forms import RegisterForm, UserProfileForm, CitySearchForm, CompareForm
+from .utils import check_weather_alerts, save_weather_history, get_weather_history
 
 
 WEATHER_CODE_MAP = {
@@ -139,7 +140,18 @@ class HomeView(TemplateView):
                 pass
 
             favorites = FavoriteCity.objects.filter(user=self.request.user).select_related('city')[:5]
-            context['favorites'] = [f.city for f in favorites]
+            favorite_cities = [f.city for f in favorites]
+            context['favorites'] = favorite_cities
+
+            # 检查天气预警
+            favorites_weather_data = []
+            for city in favorite_cities:
+                weather_data = fetch_weather_data(city)
+                if weather_data:
+                    favorites_weather_data.append((city, weather_data))
+
+            alerts = check_weather_alerts(self.request.user, favorites_weather_data)
+            context['weather_alerts'] = alerts
 
         return context
 
@@ -199,6 +211,21 @@ class WeatherDetailView(TemplateView):
                     'weather_icon': icon,
                 })
             context['daily_forecast'] = daily_forecast
+
+            # 保存天气历史数据
+            save_weather_history(city, weather_data)
+
+            # 获取近30天历史数据用于图表
+            history_data = get_weather_history(city, days=30)
+            # 转换为 JSON 友好的格式
+            context['history_data'] = json.dumps([
+                {
+                    'date': h.date.strftime('%Y-%m-%d'),
+                    'temp_max': h.temp_max,
+                    'temp_min': h.temp_min
+                }
+                for h in history_data
+            ])
 
         if self.request.user.is_authenticated:
             SearchHistory.objects.create(user=self.request.user, city=city)
