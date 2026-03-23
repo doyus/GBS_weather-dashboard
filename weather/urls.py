@@ -13,6 +13,8 @@ urlpatterns = [
     path('profile/remove-favorite/<int:city_id>/', views.RemoveFavoriteView.as_view(), name='remove_favorite'),
     path('weather/<int:city_id>/', views.WeatherDetailView.as_view(), name='weather_detail'),
     path('weather/<int:city_id>/favorite/', views.ToggleFavoriteView.as_view(), name='toggle_favorite'),
+    path('weather/<int:city_id>/set-alert/', views.SetAlertView.as_view(), name='set_alert'),
+    path('weather/alert/<int:alert_id>/delete/', views.DeleteAlertView.as_view(), name='delete_alert'),
     path('compare/', views.CompareView.as_view(), name='compare'),
     path('api/search/', views.CitySearchAPIView.as_view(), name='api_search'),
 ]

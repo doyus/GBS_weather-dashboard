@@ -11,8 +11,9 @@ from django.utils import timezone
 from django.db.models import Q
 import requests
 
-from .models import City, UserProfile, SearchHistory, FavoriteCity, WeatherCache
+from .models import City, UserProfile, SearchHistory, FavoriteCity, WeatherCache, WeatherAlert, TemperatureHistory
 from .forms import RegisterForm, UserProfileForm, CitySearchForm, CompareForm
+from .utils import check_weather_alerts, save_temperature_history, get_temperature_history
 
 
 WEATHER_CODE_MAP = {
@@ -127,6 +128,8 @@ class HomeView(TemplateView):
         context['search_form'] = CitySearchForm()
 
         if self.request.user.is_authenticated:
+            context['alerts'] = check_weather_alerts(self.request.user)
+
             try:
                 profile = self.request.user.userprofile
                 if profile.default_city:
@@ -200,11 +203,22 @@ class WeatherDetailView(TemplateView):
                 })
             context['daily_forecast'] = daily_forecast
 
+            save_temperature_history(city, weather_data)
+
+        history_records = get_temperature_history(city, days=30)
+        context['temp_history'] = history_records
+        context['temp_history_dates'] = [h.date.isoformat() for h in history_records]
+        context['temp_history_max'] = [h.temp_max for h in history_records]
+        context['temp_history_min'] = [h.temp_min for h in history_records]
+
         if self.request.user.is_authenticated:
             SearchHistory.objects.create(user=self.request.user, city=city)
             context['is_favorite'] = FavoriteCity.objects.filter(
                 user=self.request.user, city=city
             ).exists()
+            context['user_alerts'] = WeatherAlert.objects.filter(
+                user=self.request.user, city=city
+            )
             try:
                 profile = self.request.user.userprofile
                 context['temp_unit'] = profile.temperature_unit
@@ -324,3 +338,40 @@ class CompareView(FormView):
             except UserProfile.DoesNotExist:
                 context['temp_unit'] = 'celsius'
         return context
+
+
+class SetAlertView(LoginRequiredMixin, View):
+    def post(self, request, city_id):
+        city = get_object_or_404(City, id=city_id)
+        alert_type = request.POST.get('alert_type', 'high_temp')
+        threshold = request.POST.get('threshold')
+        enabled = request.POST.get('enabled') == 'on'
+
+        if threshold:
+            try:
+                threshold = float(threshold)
+                alert, created = WeatherAlert.objects.update_or_create(
+                    user=request.user,
+                    city=city,
+                    alert_type=alert_type,
+                    defaults={'threshold': threshold, 'enabled': enabled}
+                )
+                if enabled:
+                    messages.success(request, f'已设置{city.name}的{alert.get_alert_type_display()}，阈值{threshold}°C')
+                else:
+                    messages.info(request, f'已禁用{city.name}的{alert.get_alert_type_display()}')
+            except ValueError:
+                messages.error(request, '阈值必须是数字')
+        else:
+            messages.error(request, '请输入阈值')
+
+        return redirect('weather:weather_detail', city_id=city_id)
+
+
+class DeleteAlertView(LoginRequiredMixin, View):
+    def post(self, request, alert_id):
+        alert = get_object_or_404(WeatherAlert, id=alert_id, user=request.user)
+        city_id = alert.city.id
+        alert.delete()
+        messages.success(request, '预警已删除')
+        return redirect('weather:weather_detail', city_id=city_id)

@@ -2,6 +2,26 @@
 
 {% block title %}{{ city.name }}天气详情{% endblock %}
 
+{% block extra_css %}
+<style>
+.nav-tabs .nav-link {
+    color: #fff;
+    background-color: rgba(255, 255, 255, 0.1);
+    border: none;
+    margin-right: 5px;
+}
+.nav-tabs .nav-link.active {
+    background-color: rgba(255, 255, 255, 0.95);
+    color: #333;
+}
+.tab-content {
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 0 0 10px 10px;
+    padding: 20px;
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="row">
     <div class="col-12">
@@ -54,7 +74,7 @@
                         </div>
                         <div class="col-6 mb-4">
                             <div class="card bg-white bg-opacity-25 p-3 text-center">
-                                <small class="text-white-50">风�?/small>
+                                <small class="text-white-50">风速</small>
                                 <h4>{{ current_weather.wind_speed }} km/h</h4>
                             </div>
                         </div>
@@ -62,7 +82,7 @@
                 </div>
             </div>
             {% else %}
-            <div class="alert alert-warning">暂时无法获取天气数据，请稍后重试�?/div>
+            <div class="alert alert-warning">暂时无法获取天气数据，请稍后重试。</div>
             {% endif %}
         </div>
     </div>
@@ -88,41 +108,136 @@
     </div>
 </div>
 
-{% if daily_forecast %}
-<div class="row">
-    <div class="col-12">
-        <h4 class="text-white mb-3">📅 7天天气预�?/h4>
-    </div>
-    {% for day in daily_forecast %}
-    <div class="col-6 col-md-4 col-lg mb-3">
-        <div class="forecast-card">
-            <div class="fw-bold">{{ day.weekday }}</div>
-            <div class="text-muted small">{{ day.date }}</div>
-            <div class="my-2" style="font-size: 2rem;">{{ day.weather_icon }}</div>
-            <div class="text-muted small">{{ day.weather_name }}</div>
-            <div class="mt-2">
-                {% if temp_unit == 'fahrenheit' %}
-                    <span class="text-danger">{{ day.temp_max|floatformat:0|add:"32"|add:"|"|add:day.temp_min|floatformat:0|add:"32" }}°F</span>
-                {% else %}
-                    <span class="text-danger">{{ day.temp_max|floatformat:0 }}°</span>
-                    <span class="text-muted">/</span>
-                    <span class="text-primary">{{ day.temp_min|floatformat:0 }}°</span>
-                {% endif %}
+<ul class="nav nav-tabs mb-0" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#forecast" type="button">📅 7天预报</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#history" type="button">📈 历史趋势</button>
+    </li>
+    {% if user.is_authenticated %}
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#alerts" type="button">⚠️ 预警设置</button>
+    </li>
+    {% endif %}
+</ul>
+
+<div class="tab-content">
+    <div class="tab-pane fade show active" id="forecast">
+        {% if daily_forecast %}
+        <div class="row">
+            {% for day in daily_forecast %}
+            <div class="col-6 col-md-4 col-lg mb-3">
+                <div class="forecast-card">
+                    <div class="fw-bold">{{ day.weekday }}</div>
+                    <div class="text-muted small">{{ day.date }}</div>
+                    <div class="my-2" style="font-size: 2rem;">{{ day.weather_icon }}</div>
+                    <div class="text-muted small">{{ day.weather_name }}</div>
+                    <div class="mt-2">
+                        {% if temp_unit == 'fahrenheit' %}
+                            <span class="text-danger">{{ day.temp_max|floatformat:0|add:"32"|add:"|"|add:day.temp_min|floatformat:0|add:"32" }}°F</span>
+                        {% else %}
+                            <span class="text-danger">{{ day.temp_max|floatformat:0 }}°</span>
+                            <span class="text-muted">/</span>
+                            <span class="text-primary">{{ day.temp_min|floatformat:0 }}°</span>
+                        {% endif %}
+                    </div>
+                </div>
             </div>
+            {% endfor %}
         </div>
+        {% else %}
+        <p class="text-muted">暂无预报数据</p>
+        {% endif %}
     </div>
-    {% endfor %}
+
+    <div class="tab-pane fade" id="history">
+        {% if temp_history %}
+        <h5 class="mb-3">近30天气温趋势</h5>
+        <canvas id="tempHistoryChart" height="300"></canvas>
+        {% else %}
+        <p class="text-muted">暂无历史数据，请稍后再查看。</p>
+        {% endif %}
+    </div>
+
+    {% if user.is_authenticated %}
+    <div class="tab-pane fade" id="alerts">
+        <h5 class="mb-3">设置温度预警</h5>
+        <form action="{% url 'weather:set_alert' city.id %}" method="post" class="mb-4">
+            {% csrf_token %}
+            <div class="row align-items-end">
+                <div class="col-md-3 mb-2">
+                    <label class="form-label">预警类型</label>
+                    <select name="alert_type" class="form-select">
+                        <option value="high_temp">高温预警</option>
+                        <option value="low_temp">低温预警</option>
+                    </select>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <label class="form-label">阈值温度(°C)</label>
+                    <input type="number" name="threshold" class="form-control" placeholder="例如: 35" step="0.1" required>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <div class="form-check mt-4">
+                        <input type="checkbox" name="enabled" class="form-check-input" id="alertEnabled" checked>
+                        <label class="form-check-label" for="alertEnabled">启用</label>
+                    </div>
+                </div>
+                <div class="col-md-3 mb-2">
+                    <button type="submit" class="btn btn-primary w-100">添加预警</button>
+                </div>
+            </div>
+        </form>
+
+        {% if user_alerts %}
+        <h6 class="mb-2">已设置的预警</h6>
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>类型</th>
+                    <th>阈值</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for alert in user_alerts %}
+                <tr>
+                    <td>{{ alert.get_alert_type_display }}</td>
+                    <td>{{ alert.threshold }}°C</td>
+                    <td>
+                        {% if alert.enabled %}
+                            <span class="badge bg-success">已启用</span>
+                        {% else %}
+                            <span class="badge bg-secondary">已禁用</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <form action="{% url 'weather:delete_alert' alert.id %}" method="post" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-danger">删除</button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="text-muted">暂未设置预警</p>
+        {% endif %}
+    </div>
+    {% endif %}
 </div>
-{% endif %}
 
 <div class="row mt-3">
     <div class="col-12">
-        <a href="{% url 'weather:compare' %}" class="btn btn-outline-light">🏙�?对比其他城市</a>
+        <a href="{% url 'weather:compare' %}" class="btn btn-outline-light">🏙️ 对比其他城市</a>
     </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 {% if user.is_authenticated %}
 <script>
 document.getElementById('favoriteBtn').addEventListener('click', function() {
@@ -141,13 +256,66 @@ document.getElementById('favoriteBtn').addEventListener('click', function() {
         if (data.status === 'added') {
             btn.classList.remove('btn-light');
             btn.classList.add('btn-warning');
-            btn.innerHTML = '�?已收�?;
+            btn.innerHTML = '⭐已收藏';
         } else {
             btn.classList.remove('btn-warning');
             btn.classList.add('btn-light');
-            btn.innerHTML = '�?收藏';
+            btn.innerHTML = '⭐收藏';
         }
     });
+});
+</script>
+{% endif %}
+
+{% if temp_history %}
+<script>
+const ctx = document.getElementById('tempHistoryChart').getContext('2d');
+const tempChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: {{ temp_history_dates|safe }},
+        datasets: [
+            {
+                label: '最高温度(°C)',
+                data: {{ temp_history_max|safe }},
+                borderColor: 'rgba(255, 99, 132, 1)',
+                backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                tension: 0.3,
+                fill: false
+            },
+            {
+                label: '最低温度(°C)',
+                data: {{ temp_history_min|safe }},
+                borderColor: 'rgba(54, 162, 235, 1)',
+                backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                tension: 0.3,
+                fill: false
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                position: 'top',
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: false,
+                title: {
+                    display: true,
+                    text: '温度(°C)'
+                }
+            },
+            x: {
+                title: {
+                    display: true,
+                    text: '日期'
+                }
+            }
+        }
+    }
 });
 </script>
 {% endif %}
