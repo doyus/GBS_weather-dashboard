@@ -11,6 +11,7 @@
             <h4 class="mb-3">⚙️ 个人设置</h4>
             <form method="post">
                 {% csrf_token %}
+                <input type="hidden" name="action" value="save_profile">
                 <div class="mb-3">
                     <label class="form-label">用户名</label>
                     <input type="text" class="form-control" value="{{ user.username }}" disabled>
@@ -43,6 +44,63 @@
                 </div>
                 <button type="submit" class="btn btn-primary">保存设置</button>
             </form>
+        </div>
+    </div>
+    
+    <div class="col-lg-4 mb-4">
+        <div class="card p-4">
+            <h4 class="mb-3">⚠️ 预警设置</h4>
+            <form method="post" class="mb-4">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_alert">
+                <div class="mb-3">
+                    <label for="id_city" class="form-label">城市</label>
+                    <select name="city" id="id_city" class="form-select">
+                        <option value="">请选择收藏的城市</option>
+                        {% for fav in favorites %}
+                        <option value="{{ fav.city.id }}">{{ fav.city.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label for="id_max_temp_threshold" class="form-label">高温预警阈值（°C）</label>
+                    <input type="number" name="max_temp_threshold" id="id_max_temp_threshold" class="form-control" step="0.1" placeholder="留空则不检查">
+                </div>
+                <div class="mb-3">
+                    <label for="id_min_temp_threshold" class="form-label">低温预警阈值（°C）</label>
+                    <input type="number" name="min_temp_threshold" id="id_min_temp_threshold" class="form-control" step="0.1" placeholder="留空则不检查">
+                </div>
+                <button type="submit" class="btn btn-primary w-100">添加预警</button>
+            </form>
+            
+            {% if alerts %}
+            <h6 class="mb-2">已设置的预警</h6>
+            <div class="list-group">
+                {% for alert in alerts %}
+                <div class="list-group-item">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <strong>{{ alert.city.name }}</strong>
+                            {% if alert.max_temp_threshold %}
+                            <br><small class="text-danger">高温: > {{ alert.max_temp_threshold }}°C</small>
+                            {% endif %}
+                            {% if alert.min_temp_threshold %}
+                            <br><small class="text-primary">低温: < {{ alert.min_temp_threshold }}°C</small>
+                            {% endif %}
+                        </div>
+                        <form method="post" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="delete_alert">
+                            <input type="hidden" name="alert_id" value="{{ alert.id }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted small">暂无预警设置，请先收藏城市后添加预警</p>
+            {% endif %}
         </div>
     </div>
     

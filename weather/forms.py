@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm
-from .models import UserProfile, City
+from .models import UserProfile, City, WeatherAlert
 
 
 class RegisterForm(UserCreationForm):
@@ -66,3 +66,32 @@ class CompareForm(forms.Form):
         required=False,
         empty_label='请选择城市'
     )
+
+
+class WeatherAlertForm(forms.ModelForm):
+    city = forms.ModelChoiceField(
+        queryset=City.objects.none(),
+        label='城市',
+        empty_label='请选择收藏的城市'
+    )
+
+    class Meta:
+        model = WeatherAlert
+        fields = ['city', 'max_temp_threshold', 'min_temp_threshold']
+        labels = {
+            'max_temp_threshold': '高温预警阈值（°C）',
+            'min_temp_threshold': '低温预警阈值（°C）',
+        }
+        help_texts = {
+            'max_temp_threshold': '当温度超过此值时触发预警，留空则不检查',
+            'min_temp_threshold': '当温度低于此值时触发预警，留空则不检查',
+        }
+
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop('user', None)
+        super().__init__(*args, **kwargs)
+        if user:
+            from .models import FavoriteCity
+            favorite_cities = FavoriteCity.objects.filter(user=user).values_list('city', flat=True)
+            self.fields['city'].queryset = City.objects.filter(id__in=favorite_cities)
+            self.fields['city'].empty_label = '请选择收藏的城市'
