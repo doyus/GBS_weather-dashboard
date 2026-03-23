@@ -11,8 +11,9 @@ from django.utils import timezone
 from django.db.models import Q
 import requests
 
-from .models import City, UserProfile, SearchHistory, FavoriteCity, WeatherCache
-from .forms import RegisterForm, UserProfileForm, CitySearchForm, CompareForm
+from .models import City, UserProfile, SearchHistory, FavoriteCity, WeatherCache, WeatherAlert
+from .forms import RegisterForm, UserProfileForm, CitySearchForm, CompareForm, WeatherAlertForm
+from .utils import check_weather_alerts, save_weather_history, get_weather_history
 
 
 WEATHER_CODE_MAP = {
@@ -51,37 +52,7 @@ def get_weather_info(code):
     return WEATHER_CODE_MAP.get(code, ('未知', '❓'))
 
 
-def fetch_weather_data(city):
-    import json
-    cache_timeout = timedelta(minutes=30)
-    try:
-        cache = WeatherCache.objects.get(city=city)
-        if timezone.now() - cache.cached_at < cache_timeout:
-            return json.loads(cache.weather_data)
-    except WeatherCache.DoesNotExist:
-        pass
 
-    url = (
-        f"https://api.open-meteo.com/v1/forecast?"
-        f"latitude={city.latitude}&longitude={city.longitude}"
-        f"&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code"
-        f"&daily=temperature_2m_max,temperature_2m_min,weather_code"
-        f"&timezone=Asia/Shanghai&forecast_days=7"
-    )
-
-    try:
-        response = requests.get(url, timeout=10)
-        response.raise_for_status()
-        data = response.json()
-        WeatherCache.objects.update_or_create(
-            city=city,
-            defaults={'weather_data': json.dumps(data)}
-        )
-        return data
-    except requests.RequestException:
-        if 'cache' in dir():
-            return json.loads(cache.weather_data)
-        return None
 
 
 def convert_temperature(celsius, unit='celsius'):
@@ -127,6 +98,10 @@ class HomeView(TemplateView):
         context['search_form'] = CitySearchForm()
 
         if self.request.user.is_authenticated:
+            # 检查天气预警
+            alerts = check_weather_alerts(self.request.user)
+            context['weather_alerts'] = alerts
+
             try:
                 profile = self.request.user.userprofile
                 if profile.default_city:
@@ -168,6 +143,9 @@ class WeatherDetailView(TemplateView):
 
         weather_data = fetch_weather_data(city)
         if weather_data:
+            # 保存天气历史数据
+            save_weather_history(city, weather_data)
+
             context['weather_data'] = weather_data
             current = weather_data.get('current', {})
             daily = weather_data.get('daily', {})
@@ -199,6 +177,10 @@ class WeatherDetailView(TemplateView):
                     'weather_icon': icon,
                 })
             context['daily_forecast'] = daily_forecast
+
+        # 获取最近30天的历史数据用于图表
+        history = get_weather_history(city, 30)
+        context['weather_history'] = history
 
         if self.request.user.is_authenticated:
             SearchHistory.objects.create(user=self.request.user, city=city)
@@ -243,6 +225,8 @@ class ProfileView(LoginRequiredMixin, TemplateView):
 
         context['profile'] = profile
         context['form'] = UserProfileForm(instance=profile)
+        context['alert_form'] = WeatherAlertForm(user=user)
+        context['alerts'] = WeatherAlert.objects.filter(user=user).select_related('city')
         context['cities'] = City.objects.all()
         context['favorites'] = FavoriteCity.objects.filter(user=user).select_related('city')
         context['histories'] = SearchHistory.objects.filter(user=user).select_related('city')[:20]
@@ -250,17 +234,36 @@ class ProfileView(LoginRequiredMixin, TemplateView):
         return context
 
     def post(self, request, *args, **kwargs):
-        try:
-            profile = request.user.userprofile
-        except UserProfile.DoesNotExist:
-            profile = UserProfile.objects.create(user=request.user)
+        user = request.user
+        action = request.POST.get('action')
 
-        form = UserProfileForm(request.POST, instance=profile)
-        if form.is_valid():
-            form.save()
-            messages.success(request, '设置已保存！')
-        else:
-            messages.error(request, '保存失败，请检查输入。')
+        if action == 'save_profile':
+            try:
+                profile = user.userprofile
+            except UserProfile.DoesNotExist:
+                profile = UserProfile.objects.create(user=user)
+
+            form = UserProfileForm(request.POST, instance=profile)
+            if form.is_valid():
+                form.save()
+                messages.success(request, '设置已保存！')
+            else:
+                messages.error(request, '保存失败，请检查输入。')
+
+        elif action == 'add_alert':
+            alert_form = WeatherAlertForm(request.POST, user=user)
+            if alert_form.is_valid():
+                alert = alert_form.save(commit=False)
+                alert.user = user
+                alert.save()
+                messages.success(request, '预警设置已添加！')
+            else:
+                messages.error(request, '添加失败，请检查输入。')
+
+        elif action == 'delete_alert':
+            alert_id = request.POST.get('alert_id')
+            WeatherAlert.objects.filter(user=user, id=alert_id).delete()
+            messages.success(request, '预警设置已删除！')
 
         return redirect('weather:profile')
 
