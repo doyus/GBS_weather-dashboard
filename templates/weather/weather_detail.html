@@ -115,6 +115,22 @@
 </div>
 {% endif %}
 
+<!-- 历史趋势图表 -->
+{% if history_data %}
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">📈 历史气温趋势（近30天）</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="temperatureChart" height="100"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <div class="row mt-3">
     <div class="col-12">
         <a href="{% url 'weather:compare' %}" class="btn btn-outline-light">🏙�?对比其他城市</a>
@@ -123,6 +139,72 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% if history_data %}
+<script>
+// 历史气温趋势图表
+const ctx = document.getElementById('temperatureChart').getContext('2d');
+const historyData = {{ history_data|safe }};
+
+// 准备图表数据
+const labels = historyData.map(item => item.date);
+const maxTemps = historyData.map(item => item.temp_max);
+const minTemps = historyData.map(item => item.temp_min);
+
+new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: labels,
+        datasets: [
+            {
+                label: '最高气温',
+                data: maxTemps,
+                borderColor: 'rgb(255, 99, 132)',
+                backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                tension: 0.4,
+                fill: false
+            },
+            {
+                label: '最低气温',
+                data: minTemps,
+                borderColor: 'rgb(54, 162, 235)',
+                backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                tension: 0.4,
+                fill: false
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        plugins: {
+            legend: {
+                position: 'top',
+            },
+            title: {
+                display: true,
+                text: '{{ city.name }} - 近30天气温变化'
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: false,
+                title: {
+                    display: true,
+                    text: '温度 (°C)'
+                }
+            },
+            x: {
+                title: {
+                    display: true,
+                    text: '日期'
+                }
+            }
+        }
+    }
+});
+</script>
+{% endif %}
+
 {% if user.is_authenticated %}
 <script>
 document.getElementById('favoriteBtn').addEventListener('click', function() {

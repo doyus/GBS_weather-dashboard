@@ -3,6 +3,20 @@
 {% block title %}首页{% endblock %}
 
 {% block content %}
+
+{% if weather_alerts %}
+<div class="row justify-content-center mb-4">
+    <div class="col-lg-10">
+        {% for alert in weather_alerts %}
+        <div class="alert {% if alert.alert_type == 'temp_high' %}alert-danger{% else %}alert-primary{% endif %} alert-dismissible fade show" role="alert">
+            <strong>⚠️ {{ alert.alert_type_display }}</strong> - {{ alert.message }}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
 <div class="row justify-content-center mb-5">
     <div class="col-lg-8">
         <div class="search-box position-relative">
